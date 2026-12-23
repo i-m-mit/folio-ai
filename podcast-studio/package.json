@@ -1,0 +1,29 @@
+{
+  "name": "folio",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.js",
+    "voices": "node install-voices.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/fraunces": "^5.3.2",
+    "express": "^5.3.0",
+    "htmlparser2": "^10.1.0",
+    "lucide-static": "^1.94.0",
+    "onnxruntime-node": "1.31.1",
+    "pdfjs-dist": "^4.10.38",
+    "phonemizer": "^1.2.1",
+    "yauzl": "^3.4.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
