@@ -1,0 +1,108 @@
+name: Folio CI and releases
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  minimum:
+    name: Unit tests (Node 20.19)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: podcast-studio
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '20.19.0'
+          cache: npm
+          cache-dependency-path: podcast-studio/package-lock.json
+      - run: npm ci
+        env:
+          # These tests don't use the optional Linux CUDA binaries.
+          ONNXRUNTIME_NODE_INSTALL: skip
+      - run: npm test
+
+  macos:
+    name: macOS package and browser tests
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: podcast-studio/package-lock.json
+      - name: Package source and unpack for testing
+        run: |
+          mkdir -p Folio/docs Folio/podcast-studio/dist/voices Folio/podcast-studio/tests
+          cp README.md "Start Folio.command" .gitignore Folio/
+          chmod +x "Folio/Start Folio.command"
+          cp docs/folio.jpg Folio/docs/
+          cp podcast-studio/*.{js,swift} podcast-studio/{package,package-lock,voice-files}.json Folio/podcast-studio/
+          cp podcast-studio/dist/*.{html,js,css,png} Folio/podcast-studio/dist/
+          cp podcast-studio/dist/voices/*.wav Folio/podcast-studio/dist/voices/
+          cp podcast-studio/tests/*.{js,mjs} Folio/podcast-studio/tests/
+          zip -qr Folio-macOS.zip Folio
+          unzip -q Folio-macOS.zip -d "$RUNNER_TEMP"
+          test -x "$RUNNER_TEMP/Folio/Start Folio.command"
+          zsh -n "$RUNNER_TEMP/Folio/Start Folio.command"
+      - name: Install, test and compile Swift helpers
+        working-directory: ${{ runner.temp }}/Folio/podcast-studio
+        run: |
+          npm ci
+          npm test
+          swiftc -parse-as-library teacher.swift -o teacher
+          swiftc -parse-as-library dialogue.swift -o dialogue
+      - name: Test podcast and quiz flows in Chrome
+        working-directory: ${{ runner.temp }}/Folio/podcast-studio
+        run: |
+          if [[ ! -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]]; then
+            ./node_modules/.bin/playwright-core install chrome
+          fi
+          node server.js &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-connrefused \
+            http://127.0.0.1:3478/api/library -o /dev/null
+          node tests/browser.mjs
+          node tests/quiz-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        with:
+          name: macos-package
+          path: Folio-macOS.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [minimum, macos]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-package
+      - name: Publish tested ZIP and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Folio-macOS.zip > Folio-macOS.zip.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes Folio-macOS.zip Folio-macOS.zip.sha256

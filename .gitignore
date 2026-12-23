@@ -1,0 +1,19 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+*.log
+/work/
+
+# Local podcasts, downloaded voices and compiled Swift helpers
+/podcast-studio/library/
+/podcast-studio/models/
+/podcast-studio/teacher
+/podcast-studio/teacher.new
+/podcast-studio/dialogue
+/podcast-studio/dialogue.new
+
+# Browser test screenshots
+/podcast-studio/home.png
+/podcast-studio/mobile.png
