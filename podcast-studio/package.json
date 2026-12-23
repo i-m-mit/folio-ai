@@ -19,7 +19,7 @@
     "htmlparser2": "^12.0.0",
     "lucide-static": "^1.94.0",
     "onnxruntime-node": "1.31.1",
-    "pdfjs-dist": "^4.10.38",
+    "pdfjs-dist": "^6.5.438",
     "phonemizer": "^1.2.1",
     "yauzl": "^3.4.0"
   },
