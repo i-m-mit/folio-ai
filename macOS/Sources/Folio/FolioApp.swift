@@ -25,6 +25,10 @@ struct FolioApp: App {
                 .tint(.folio)
                 .preferredColorScheme(appearance.scheme)
                 .onAppear { studio.load() }
+                .onDisappear { studio.playback.dismiss() }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    studio.playback.dismiss()
+                }
         }
         .defaultSize(width: 1100, height: 785)
         .commands {
@@ -57,6 +61,15 @@ struct StudioView: View {
     @State private var retry: Pending?
 
     var body: some View {
+        VStack(spacing: 0) {
+            navigation
+            if let track = studio.playback.current, track.episode.id != studio.selected {
+                MiniPlayer(studio: studio, track: track)
+            }
+        }
+    }
+
+    private var navigation: some View {
         NavigationSplitView {
             List(selection: $studio.selected) {
                 Button { studio.selected = nil } label: {
@@ -68,7 +81,7 @@ struct StudioView: View {
                         .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(studio.selected == nil ? Color.folio : .primary)
+                .buttonStyle(.plain).foregroundStyle(studio.selected == nil ? Color.folio : (scheme == .dark ? .white : .primary))
                 .padding(.vertical, 8)
                 if !studio.pending.isEmpty { queue }
                 Section {
@@ -76,12 +89,24 @@ struct StudioView: View {
                         Text("No episodes yet").foregroundStyle(scheme == .dark ? Color.white.opacity(0.68) : .secondary)
                     }
                     ForEach(studio.episodes) { episode in
+                        let active = studio.playback.current?.episode.id == episode.id
                         Label {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(episode.title).fontWeight(.medium).lineLimit(2)
-                                Text(episode.options?.cast ?? "Samantha").font(.caption).foregroundStyle(.secondary)
+                                    .foregroundStyle(scheme == .dark ? Color.white : .primary)
+                                Text(episode.options?.cast ?? "Samantha").font(.caption)
+                                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.72) : .secondary)
                             }
-                        } icon: { Image(systemName: episode.dialogue == nil ? "waveform" : "person.2") }
+                        } icon: {
+                            if active {
+                                Image(systemName: studio.playback.playing ? "speaker.wave.2.fill" : "pause.fill")
+                                    .foregroundStyle(Color.folio)
+                                    .accessibilityLabel(studio.playback.playing ? "Now playing" : "Paused")
+                            } else {
+                                Image(systemName: episode.dialogue == nil ? "waveform" : "person.2")
+                                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.65) : Color.black.opacity(0.5))
+                            }
+                        }
                         .padding(.vertical, 5).tag(episode.id)
                     }
                 } header: {
@@ -102,8 +127,12 @@ struct StudioView: View {
             Group {
                 if let episode = studio.current {
                     EpisodeView(studio: studio, episode: episode).id(episode.id)
-                } else if let book = Binding($studio.book) {
-                    Review(studio: studio, book: book).disabled(studio.status != nil)
+                } else if let book = studio.book {
+                    // SwiftUI can still read the outgoing review while closing a book.
+                    Review(studio: studio, book: Binding(
+                        get: { studio.book ?? book },
+                        set: { if studio.book != nil { studio.book = $0 } }
+                    )).disabled(studio.status != nil)
                 } else {
                     Welcome(studio: studio).disabled(studio.status != nil)
                 }
@@ -216,11 +245,11 @@ struct VoiceSamples: View {
             HStack {
                 ForEach(Options.naturalNames, id: \.self) { voice in
                     Button { studio.playPreview(voice) } label: {
-                        Label(voice, systemImage: studio.previewing == voice ? "stop.fill" : "play.fill")
+                        Label(voice, systemImage: studio.playback.previewing == voice ? "stop.fill" : "play.fill")
                     }
                 }
             }
             if showSetup && !studio.installed { SettingsLink { Text("Set up natural voices…") }.buttonStyle(.link) }
-        }.onDisappear { studio.stopPreview() }
+        }.onDisappear { studio.playback.stopPreview() }
     }
 }

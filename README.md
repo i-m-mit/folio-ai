@@ -26,7 +26,9 @@ Folio starts in **Light**. Open **Folio → Settings → Appearance** (⌘,) to 
 4. **Create podcast.** Each chapter becomes a separate episode. Keep Folio running while it records. Pause and resume from the sidebar; interrupted jobs wait for manual resumption, including a separate confirmation for paid retries. Finished sections and dialogue are checkpointed; interrupted audio is recorded again.
 5. **Listen and study.** Change speed, skip 15 seconds, jump to a topic, export M4A, or take a quiz with evidence from the saved lesson. Use **New edition** to change voices or turn a solo lesson into a conversation without rewriting the lesson. Check AI explanations against your book.
 
-**Listening in the background:** Leave the episode selected and switch apps, hide Folio (⌘H), or minimize its window. Leaving the episode, closing the main window, or quitting Folio stops playback. Reopen the episode and press Play to resume.
+**Listen while browsing.** Start an episode, then open another chapter, import a book or review it. A mini-player appears at the bottom of the window. Click its title to return to the transcript, or use the controls to pause, skip 15 seconds, seek or change speed. Opening a different episode won't switch the audio until you play it. Click × to stop and save your place. Starting a voice preview or a quiz pauses playback.
+
+You can also switch apps, hide Folio (⌘H) or minimize its window. Folio shares the current episode title, cast and playback status with macOS Now Playing for media keys and Control Center. Closing the main window or quitting stops playback. Reopen the episode and press Play to resume.
 
 Recordings, transcripts and queued work live under `~/Library/Application Support/Folio/Episodes/`; temporary chapter text is removed from the queue on completion or discard. Settings, listening positions and latest quiz scores use local preferences. **Settings → Import web library** copies finished recordings and transcripts from a selected web studio library without modifying it. Reimport skips existing copies. Browser scores and unfinished jobs are not migrated.
 
@@ -39,7 +41,7 @@ Use Swift 6 with the macOS 26 SDK and a standalone Node distribution (Node 24 re
 open macOS/.build/Folio.dmg
 ```
 
-Use `./macOS/build.sh` for just the app. Run `./macOS/build.sh test` for isolated native checks, add `--voice` for local recording and library migration, and add `--studio` on a Mac with Apple Intelligence enabled and the web Kokoro pack installed to test two hosts, natural voices, quizzes and re-recording.
+Use `./macOS/build.sh` for just the app. Run `./macOS/build.sh test` for isolated native checks, add `--voice` for local recording, muted playback across pages and library migration, and add `--studio` on a Mac with Apple Intelligence enabled and the web Kokoro pack installed to test two hosts, natural voices, quizzes and re-recording.
 
 ## Quick start
 

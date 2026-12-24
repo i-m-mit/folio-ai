@@ -194,9 +194,9 @@ struct CastControls: View {
             }
             if cast.natural {
                 Button { studio.playPreview(name) } label: {
-                    Image(systemName: studio.previewing == name ? "stop.fill" : "play.fill")
+                    Image(systemName: studio.playback.previewing == name ? "stop.fill" : "play.fill")
                 }.help("Preview \(name)")
             }
-        }.onDisappear { studio.stopPreview() }
+        }.onDisappear { studio.playback.stopPreview() }
     }
 }

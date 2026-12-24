@@ -6,6 +6,7 @@ import SwiftUI
 final class Studio {
     let library: Library
     let engine: Engine
+    let playback: Playback
     var episodes: [Episode] = []
     var pending: [Pending] = []
     var selected: UUID?
@@ -17,15 +18,15 @@ final class Studio {
     var error: String?
     var showImporter = false
     var active: UUID?
-    var previewing: String?
     var importSummary: String?
-    private var preview: AVAudioPlayer?
     private var job: Task<Void, Never>?
 
-    init(library: Library = Library(), engine: Engine = Engine()) {
+    init(library: Library = Library(), engine: Engine = Engine(), playback: Playback = Playback()) {
         self.library = library
         self.engine = engine
+        self.playback = playback
         installed = engine.ready
+        playback.onError = { [weak self] in self?.error = $0 }
         defaults()
     }
 
@@ -122,7 +123,7 @@ final class Studio {
 
     func run(_ jobs: [Pending]) {
         guard job == nil, !jobs.isEmpty else { return }
-        stopPreview()
+        playback.stopPreview()
         status = "Preparing episodes…"
         job = Task { [self] in
             defer { finish() }
@@ -212,22 +213,12 @@ final class Studio {
     }
 
     func playPreview(_ voice: String) {
-        let wasPlaying = previewing == voice && preview?.isPlaying == true
-        stopPreview()
-        guard !wasPlaying, Options.naturalNames.contains(voice) else { return }
+        guard Options.naturalNames.contains(voice) else { return }
         do {
-            let player = try AVAudioPlayer(contentsOf: engine.contents.appending(path: "Resources/voices/\(voice).wav"))
-            preview = player
-            previewing = voice
-            player.play()
-            Task { [weak self, weak player] in
-                while player?.isPlaying == true { try? await Task.sleep(for: .milliseconds(200)) }
-                if self?.preview === player { self?.stopPreview() }
-            }
+            try playback.playPreview(voice, url: engine.contents.appending(path: "Resources/voices/\(voice).wav"))
         } catch { report(error) }
     }
 
-    func stopPreview() { preview?.stop(); preview = nil; previewing = nil }
     func cancel() { job?.cancel() }
 
     private func finish() {
@@ -245,7 +236,8 @@ final class Studio {
             try FileManager.default.trashItem(at: library.audio(for: episode).deletingLastPathComponent(), resultingItemURL: nil)
             selected = nil
             episodes.removeAll { $0.id == episode.id }
-            for prefix in ["score.", "position."] { UserDefaults.standard.removeObject(forKey: prefix + episode.id.uuidString) }
+            playback.forget(episode)
+            UserDefaults.standard.removeObject(forKey: "score." + episode.id.uuidString)
         } catch { report(error) }
     }
 }

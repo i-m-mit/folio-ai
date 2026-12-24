@@ -20,7 +20,7 @@ if [[ ${1:-} == test ]]; then
     export FOLIO_TEST_ENGINE=$(mktemp -d "$PWD/.build/test-engine.XXXXXXXX")
     trap 'rm -rf "$FOLIO_TEST_ENGINE"' EXIT
     ./engine-build.sh "$FOLIO_TEST_ENGINE"
-    swiftc "${flags[@]}" Sources/FolioCore/*.swift Sources/Folio/{Studio,Engine,Preferences}.swift Tests/FolioCoreTests/*.swift -o .build/FolioTests
+    swiftc "${flags[@]}" Sources/FolioCore/*.swift Sources/Folio/{Studio,Engine,Preferences,Playback}.swift Tests/FolioCoreTests/*.swift -o .build/FolioTests
     .build/FolioTests "${@:2}"
     exit
 fi

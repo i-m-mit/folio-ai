@@ -76,6 +76,7 @@ struct Checks {
             precondition(saved.count == 2 && saved[1].script.contains("droplets") && studio.pending.isEmpty)
             let player = try AVAudioPlayer(contentsOf: library.audio(for: saved[1]))
             precondition(player.duration > 1)
+            try await checkPlayback(library: library, engine: engine, episodes: saved)
             let web = temp.appending(path: "Web")
             let id = UUID()
             let original = web.appending(path: id.uuidString)
@@ -125,6 +126,52 @@ struct Checks {
             precondition(studio.current?.dialogue?.first?.lines == topic.lines && studio.current?.id != episode.id)
             print("Verified independent system voice edition")
         }
+    }
+
+    @MainActor
+    static func checkPlayback(library: Library, engine: Engine, episodes: [Episode]) async throws {
+        let suite = "FolioTests.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let playback = Playback(defaults: defaults, volume: 0, systemControls: false)
+        let studio = Studio(library: library, engine: engine, playback: playback)
+        studio.load()
+        studio.selected = episodes[1].id
+        let first = try playback.track(for: episodes[1], in: library)
+        playback.play(first)
+        studio.selected = nil
+        try await Task.sleep(for: .milliseconds(750))
+        precondition(playback.playing && first.position > 0 && playback.current === first)
+        studio.selected = episodes[0].id
+        let other = try playback.track(for: episodes[0], in: library)
+        playback.seek(other, to: 0.25)
+        let before = first.position
+        try await Task.sleep(for: .milliseconds(500))
+        precondition(first.position > before && other.position == 0.25 && playback.current === first)
+        studio.selected = episodes[1].id
+        let reopened = try playback.track(for: episodes[1], in: library)
+        precondition(reopened === first && playback.playing)
+        studio.playPreview("Heart")
+        precondition(!playback.playing && playback.previewing == "Heart")
+        playback.toggle(first)
+        precondition(playback.playing && playback.previewing == nil)
+        playback.speed = 1.25
+        playback.play(other)
+        let saved = first.position
+        precondition(saved > 0 && playback.current === other)
+        playback.dismiss()
+        precondition(!playback.playing && playback.current == nil)
+        let restored = try playback.track(for: episodes[1], in: library)
+        precondition(restored.position == saved && defaults.double(forKey: "playbackRate") == 1.25)
+        playback.seek(restored, to: restored.duration - 0.2)
+        playback.play(restored)
+        try await Task.sleep(for: .seconds(1))
+        precondition(!playback.playing && playback.current == nil && restored.position == 0)
+        playback.play(other)
+        playback.forget(episodes[0])
+        precondition(playback.current == nil && defaults.object(forKey: other.positionKey) == nil)
+        precondition(studio.error == nil)
+        print("Verified muted playback across navigation, voice preview, switching, resume, completion and removal")
     }
 
     @MainActor
