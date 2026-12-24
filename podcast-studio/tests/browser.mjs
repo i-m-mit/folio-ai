@@ -21,7 +21,9 @@ try{
   const epub=execFileSync('/usr/bin/zip',['-q','-','-r','.'],{cwd:temp});
   for (const [name,buffer] of [['test.pdf',pdf],['test.epub',epub]]){
     const res=await page.request.post(url+'/api/parse?name='+name,{headers:{'X-Folio':'1','Content-Type':'application/octet-stream'},data:buffer});
-    const data=await res.json();console.log(name,data);assert.equal(data.chapters.length,2);
+    const data=await res.json();
+    assert.ok(res.ok(),name+' import failed ('+res.status()+'): '+data.error);
+    assert.equal(data.chapters.length,2);
     if(name.endsWith('epub'))assert.equal(data.chapters[0].title,'Title b');
   }
   await page.goto(url);await page.waitForSelector('.card');await page.evaluate(()=>document.fonts.ready);

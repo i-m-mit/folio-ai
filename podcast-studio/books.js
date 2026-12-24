@@ -80,9 +80,18 @@ export async function pdfSections(doc,pages,bookTitle){
 }
 
 async function pdf(buffer,title) {
+  // PDF.js 6 uses this API even in its legacy build. Node 20 lacks it.
+  if (!Promise.withResolvers) {
+    Object.defineProperty(Promise,'withResolvers',{configurable:true,writable:true,value:function(){
+      let resolve,reject;
+      const promise=new this((res,rej)=>{resolve=res;reject=rej});
+      return {promise,resolve,reject};
+    }});
+  }
   const {getDocument} = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const doc = await getDocument({data:new Uint8Array(buffer),isEvalSupported:false,verbosity:0}).promise;
+  const task = getDocument({data:new Uint8Array(buffer),isEvalSupported:false,verbosity:0});
   try {
+    const doc = await task.promise;
     if (doc.numPages>2000) throw Error('Please split PDFs larger than 2,000 pages.');
     const pages = [];
     let size=0;
@@ -103,7 +112,7 @@ async function pdf(buffer,title) {
       page.cleanup();
     }
     return await pdfSections(doc,pages,title);
-  } finally {await doc.destroy()}
+  } finally {await task.destroy()}
 }
 
 async function epub(buffer) {
