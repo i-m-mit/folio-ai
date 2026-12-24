@@ -6,13 +6,46 @@ Drop in a PDF, EPUB, or text file. Folio turns each chapter you pick into a down
 
 **No account or API key required.** You can go from book to audio entirely on your Mac.
 
-[Quick start](#quick-start) · [Voice samples](#natural-voices) · [How it works](#how-it-works) · [Privacy](#privacy)
+[Native Mac preview](#native-mac-preview) · [Quick start](#quick-start) · [Voice samples](#natural-voices) · [How it works](#how-it-works) · [Privacy](#privacy)
 
 ![Folio’s Create screen with a book drop zone and sample lessons from Marcus Aurelius, Sun Tzu, and Charles Darwin](./docs/folio.jpg)
 
+## Native Mac preview
+
+**Hear two voices talk through your book, without sending it off your Mac.** The [SwiftUI app](./macOS/) uses Apple Intelligence for lesson writing, conversations and comprehension questions on supported Macs with macOS 26+. It defaults to a two-host deep dive when available. Without Apple Intelligence, you can still record solo highlights and take instant recall quizzes.
+
+### Install and listen
+
+Open the locally built **Folio.dmg** and drag **Folio** to Applications. No browser, local server or separate Node installation is needed to run the app. This is an ad-hoc signed preview for the build Mac’s architecture, not a notarized release. It targets macOS 14+.
+
+Folio starts in **Light**. Open **Folio → Settings → Appearance** (⌘,) to choose **Dark** or **System** to follow macOS. Folio remembers the choice across launches.
+
+1. **Listen to the cast.** Preview Heart, Michael, Bella and George on the welcome screen. These are synthetic Kokoro voices, not recordings of human hosts. In **Settings → Natural voices**, download the verified pack from Hugging Face (about 312 MB), or choose **Import voice pack** and select an existing `podcast-studio/models/kokoro` folder. Installed voices work offline. System voices need no Kokoro download.
+2. **Try a sample** or drop a text-based PDF, DRM-free EPUB or UTF-8 TXT. Choose chapters, edit the titles and use the pencil to edit, split or merge the text. Limits: 50 MB, 2,000 PDF pages, 500 chapters and 5 million extracted characters. PDFKit reads pages and bookmarks; scanned PDFs need OCR first.
+3. **Choose the lesson and voices.** Quick summary uses selected passages for long chapters; Deep dive covers sections in order. Choose solo or two hosts and a voice for each role. OpenAI writing is optional and never the default. Add a key in Settings (stored in macOS Keychain), select OpenAI and confirm the estimated paid requests to send selected text to OpenAI.
+4. **Create podcast.** Each chapter becomes a separate episode. Keep Folio running while it records. Pause and resume from the sidebar; interrupted jobs wait for manual resumption, including a separate confirmation for paid retries. Finished sections and dialogue are checkpointed; interrupted audio is recorded again.
+5. **Listen and study.** Change speed, skip 15 seconds, jump to a topic, export M4A, or take a quiz with evidence from the saved lesson. Use **New edition** to change voices or turn a solo lesson into a conversation without rewriting the lesson. Check AI explanations against your book.
+
+**Listen while browsing.** Start an episode, then open another chapter, import a book or review it. A mini-player appears at the bottom of the window. Click its title to return to the transcript, or use the controls to pause, skip 15 seconds, seek or change speed. Opening a different episode won't switch the audio until you play it. Click × to stop and save your place. Starting a voice preview or a quiz pauses playback.
+
+You can also switch apps, hide Folio (⌘H) or minimize its window. Folio shares the current episode title, cast and playback status with macOS Now Playing for media keys and Control Center. Closing the main window or quitting stops playback. Reopen the episode and press Play to resume.
+
+Recordings, transcripts and queued work live under `~/Library/Application Support/Folio/Episodes/`; temporary chapter text is removed from the queue on completion or discard. Settings, listening positions and latest quiz scores use local preferences. **Settings → Import web library** copies finished recordings and transcripts from a selected web studio library without modifying it. Reimport skips existing copies. Browser scores and unfinished jobs are not migrated.
+
+### Build from source
+
+Use Swift 6 with the macOS 26 SDK and a standalone Node distribution (Node 24 recommended, including its license). The build installs locked dependencies in an isolated build folder and bundles a private Node helper to run the same planning, writing, recording and quiz code as the web studio. It does not include the server, keys, user library or downloaded models. From the repository root:
+
+```sh
+./macOS/build.sh dmg
+open macOS/.build/Folio.dmg
+```
+
+Use `./macOS/build.sh` for just the app. Run `./macOS/build.sh test` for isolated native checks, add `--voice` for local recording, muted playback across pages and library migration, and add `--studio` on a Mac with Apple Intelligence enabled and the web Kokoro pack installed to test two hosts, natural voices, quizzes and re-recording.
+
 ## Quick start
 
-You'll need **macOS** and [Node.js 20.19 or later](https://nodejs.org/). From the repository root:
+For the **web studio**, you'll need **macOS** and [Node.js 20.19 or later](https://nodejs.org/). From the repository root:
 
 ```sh
 cd podcast-studio
@@ -114,7 +147,7 @@ Neither browser test selects the paid API.
 The [workflow](./.github/workflows/ci.yml) runs on pull requests, pushes to `main` or `master`, and manual runs. To enforce CI before merging, require both checks in the default branch ruleset:
 
 - **Unit tests (Node 20.19)** checks the minimum supported Node version on Linux.
-- **macOS package and browser tests** unpacks the release ZIP, installs dependencies with Node 24, runs the unit tests, compiles both Swift helpers, and runs both Chrome tests. No API key or downloaded voice model is needed.
+- **macOS package and browser tests** checks and builds the native preview, unpacks the release ZIP, installs dependencies with Node 24, runs the unit tests, compiles both Swift helpers, and runs both Chrome tests. No API key or downloaded voice model is needed.
 
 To publish a release, push a new version tag such as `v1.0.0` on the commit to ship. Both checks run again on the tag. Only after they pass does GitHub Actions publish the tested **Folio-macOS.zip** and its SHA-256 checksum to GitHub Releases using the built-in GitHub token.
 
