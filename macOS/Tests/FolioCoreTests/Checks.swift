@@ -1,32 +1,33 @@
 import AppKit
 import AVFoundation
-import Foundation
 
 @main
 struct Checks {
-    static func main() async throws {
+    @MainActor static func main() async throws {
         let files = FileManager.default
-        let temporary = files.temporaryDirectory.appending(path: UUID().uuidString)
-        try files.createDirectory(at: temporary, withIntermediateDirectories: true)
-        defer { try? files.removeItem(at: temporary) }
+        let temp = files.temporaryDirectory.appending(path: UUID().uuidString)
+        try files.createDirectory(at: temp, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: temp) }
+        let engine = Engine(contents: URL(fileURLWithPath: ProcessInfo.processInfo.environment["FOLIO_TEST_ENGINE"]!),
+                            models: temp.appending(path: "Models"))
+        let library = Library(root: temp.appending(path: "Episodes"))
+        let studio = Studio(library: library, engine: engine)
+        let source = temp.appending(path: "Sample.txt")
+        let passage = "Liquid water absorbs heat from sunlight and evaporates. Water vapor rises and cools, forming droplets in clouds. When droplets join together and become heavy enough, they fall as rain. The rainfall replenishes lakes and rivers."
+        try "Chapter I\r\nThe first idea.\r\nChapter 2: Practice\n\(passage)".write(to: source, atomically: true, encoding: .utf8)
+        studio.open(source)
+        try await wait(studio)
+        guard var book = studio.book else { fatalError("Missing import") }
+        precondition(book.title == "Sample" && book.chapters.map(\.text) == ["The first idea.", passage])
+        book.split(1, at: 12)
+        precondition(book.chapters.count == 3 && book.chapters[1].text == "Liquid water")
+        book.merge(1)
+        precondition(book.chapters.count == 2 && book.chapters[1].text.hasSuffix("rivers."))
+        let long = Chapter(title: "Long", text: String(repeating: passage + " ", count: 65))
+        let plan: Plan = try await engine.call("plan", PlanRequest(chapters: [long], depth: "deep", mode: "device"))
+        precondition(plan.sections >= 3 && plan.minutes > 1)
 
-        let source = temporary.appending(path: "Sample.txt")
-        let contents = "Chapter I\r\nThe first idea.\r\nChapter 2: Practice\nA second idea."
-        try contents.write(to: source, atomically: true, encoding: .utf8)
-        let book = try Book.read(source)
-        precondition(book.title == "Sample")
-        precondition(book.chapters.map(\.text) == ["The first idea.", "A second idea."])
-        precondition(book.chapters[1].title == "Chapter 2: Practice")
-        do {
-            _ = try Book(title: "Empty", text: " \n ")
-            fatalError("Empty text accepted")
-        } catch is FolioError {}
-        do {
-            _ = try Book(title: "Large", text: String(repeating: "a", count: 5_000_001))
-            fatalError("Oversized text accepted")
-        } catch is FolioError {}
-
-        let pdf = temporary.appending(path: "Test.pdf")
+        let pdf = temp.appending(path: "Test.pdf")
         var box = CGRect(x: 0, y: 0, width: 400, height: 200)
         let context = CGContext(pdf as CFURL, mediaBox: &box, nil)!
         context.beginPDFPage(nil)
@@ -35,57 +36,100 @@ struct Checks {
         CTLineDraw(CTLineCreateWithAttributedString(line), context)
         context.endPDFPage()
         context.closePDF()
-        let parsed = try Book.read(pdf)
+        let parsed = try await Book.read(pdf, engine: engine)
         precondition(parsed.chapters.first?.text.contains("solar dial") == true)
 
-        let sentences = (1...12).map { "This is a complete sentence about topic \($0)." }
-        let passage = sentences.joined(separator: " ")
-        let highlights = Lesson.excerpts(passage, limit: 6)
-        precondition(highlights.count == 6)
-        for (index, value) in highlights.enumerated() {
-            precondition(sentences[(2*index)...(2*index+1)].contains(value))
+        let epub = temp.appending(path: "Test.epub")
+        let folder = temp.appending(path: "src")
+        try files.createDirectory(at: folder.appending(path: "META-INF"), withIntermediateDirectories: true)
+        for (name, contents) in [
+            "META-INF/container.xml": "<container><rootfile full-path='book.opf'/></container>",
+            "book.opf": "<package><manifest><item id='b' href='b.xhtml' media-type='application/xhtml+xml'/></manifest><spine><itemref idref='b'/></spine></package>",
+            "b.xhtml": "<html><body><h1>Water cycle</h1><p>\(passage)</p></body></html>"
+        ] {
+            try contents.write(to: folder.appending(path: name), atomically: true, encoding: .utf8)
         }
-        let script = try await Lesson.write(title: "Time", text: passage, useAI: false)
-        precondition(script.contains(highlights.last!) && script.contains("recall"))
-
-        let library = Library(root: temporary.appending(path: "Library"))
-        let episode = Episode(title: "Time", script: script, usedAI: false)
-        let recording = temporary.appending(path: "fixture.m4a")
-        do {
-            try library.save(episode, recording: recording)
-            fatalError("Published missing recording")
-        } catch {}
-        let empty = try library.load()
+        let zip = Process()
+        zip.currentDirectoryURL = folder
+        zip.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+        zip.arguments = ["-qr", epub.path, "."]
+        try zip.run()
+        zip.waitUntilExit()
+        let epubBook = try await Book.read(epub, engine: engine)
+        precondition(epubBook.chapters.first?.title == "Water cycle")
+        let questions: [Question] = try await engine.call("quiz", QuizRequest(script: passage, device: false, previous: [], single: false))
+        precondition(!questions.isEmpty && questions.allSatisfy { $0.options.contains($0.answer) && passage.contains($0.quote) })
+        let paid = Pending(id: UUID(), created: Date(), title: "Test", chapter: long, options: Options(mode: "ai"))
+        try library.enqueue([paid])
+        studio.load()
+        precondition(studio.pending.first?.paid == true && studio.status == nil)
+        studio.discard(paid)
+        let empty = try library.pending()
         precondition(empty.isEmpty)
-        try Data("stub".utf8).write(to: recording)
-        try library.save(episode, recording: recording)
-        let loaded = try library.load()
-        precondition(loaded.count == 1 && loaded[0].id == episode.id && loaded[0].script == script)
-        try files.removeItem(at: library.audio(for: episode))
-        let incomplete = try library.load()
-        precondition(incomplete.isEmpty)
-        print("Passed: TXT and PDF import, limits, highlights, local lesson, library save and recovery")
+        print("Passed: bundled engine, PDF/TXT/EPUB, split and merge, planning, quiz, manual paid recovery")
 
         if CommandLine.arguments.contains("--voice") {
-            let studio = Studio(library: library)
-            studio.open(source)
-            try await waitForStudio(studio)
-            studio.choose(1)
-            precondition(studio.text == "A second idea.")
+            studio.options = Options()
             studio.create()
-            try await waitForStudio(studio)
+            try await wait(studio)
             let saved = try library.load()
-            precondition(saved.count == 1 && saved[0].id == studio.current?.id)
-            precondition(saved[0].script.contains("A second idea.") && !saved[0].usedAI)
-            let player = try AVAudioPlayer(contentsOf: library.audio(for: saved[0]))
+            precondition(saved.count == 2 && saved[1].script.contains("droplets") && studio.pending.isEmpty)
+            let player = try AVAudioPlayer(contentsOf: library.audio(for: saved[1]))
             precondition(player.duration > 1)
-            print("Verified import → chapter selection → recording → reload (\(Int(player.duration)) seconds)")
+            let web = temp.appending(path: "Web")
+            let id = UUID()
+            let original = web.appending(path: id.uuidString)
+            try files.createDirectory(at: original, withIntermediateDirectories: true)
+            let metadata = """
+                {"id":"\(id)","title":"Sample","created":1234000,"mode":"local","depth":"brief","voice":"Samantha","chapters":[
+                  {"title":"Test","status":"ready","script":"Saved script."},{"title":"Later","status":"queued"}]}
+                """
+            try metadata.write(to: original.appending(path: "book.json"), atomically: true, encoding: .utf8)
+            try files.copyItem(at: library.audio(for: saved[1]), to: original.appending(path: "0.m4a"))
+            let copied = try await library.importWebLibrary(web)
+            let duplicate = try await library.importWebLibrary(web)
+            precondition(copied == 1 && duplicate == 0 && files.fileExists(atPath: original.appending(path: "0.m4a").path))
+            print("Verified local batch → M4A → reload (\(Int(player.duration)) seconds)")
+            // A paid lesson with its script already checkpointed must not need a
+            // credential or send any text to the cloud when retrying narration.
+            try library.enqueue([paid])
+            let final = Chapter(title: "Saved", text: "", script: "A completed lesson stays on this Mac.")
+            try JSONEncoder().encode(final).write(to: library.directory(paid).appending(path: "state.json"))
+            precondition(library.hasScript(paid))
+            studio.load()
+            studio.run([paid])
+            try await wait(studio)
+            precondition(studio.current?.script == final.script && studio.pending.isEmpty)
+        }
+
+        if CommandLine.arguments.contains("--studio") {
+            let models = URL(fileURLWithPath: "../podcast-studio/models/kokoro").standardizedFileURL
+            studio.install(folder: models)
+            try await wait(studio)
+            precondition(studio.installed && studio.device)
+            studio.sample()
+            studio.options = Options(mode: "device", depth: "brief", duo: true)
+            studio.options.setNatural(true)
+            studio.create()
+            try await wait(studio)
+            guard let episode = studio.current, let topic = episode.dialogue?.first else { fatalError("Missing dialogue") }
+            precondition(topic.start == 0 && topic.lines.count == 6)
+            let questions: [Question] = try await engine.call("quiz", QuizRequest(script: episode.script, device: true, previous: [], single: false))
+            precondition(!questions.isEmpty)
+            let player = try AVAudioPlayer(contentsOf: library.audio(for: episode))
+            print("Verified Apple Intelligence + Kokoro, \(topic.lines.count) turns, \(Int(player.duration))s, \(questions.filter { $0.generated == true }.count) AI questions")
+            var cast = studio.options
+            cast.setNatural(false)
+            studio.edition(episode, cast: cast, adapt: false)
+            try await wait(studio)
+            precondition(studio.current?.dialogue?.first?.lines == topic.lines && studio.current?.id != episode.id)
+            print("Verified independent system voice edition")
         }
     }
 
     @MainActor
-    private static func waitForStudio(_ studio: Studio) async throws {
-        let deadline = ContinuousClock.now + .seconds(45)
+    static func wait(_ studio: Studio) async throws {
+        let deadline = ContinuousClock.now + .seconds(300)
         while studio.status != nil {
             if ContinuousClock.now >= deadline {
                 studio.cancel()

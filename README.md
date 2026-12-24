@@ -12,24 +12,34 @@ Drop in a PDF, EPUB, or text file. Folio turns each chapter you pick into a down
 
 ## Native Mac preview
 
-The [SwiftUI app](./macOS/) runs without Node, a browser, or a local server. Build it on a Mac with Swift 6 and the macOS 26 SDK (Xcode 26 or compatible Command Line Tools). From the repository root:
+**Hear two voices talk through your book, without sending it off your Mac.** The [SwiftUI app](./macOS/) uses Apple Intelligence for lesson writing, conversations and comprehension questions on supported Macs with macOS 26+. It defaults to a two-host deep dive when available. Without Apple Intelligence, you can still record solo highlights and take instant recall quizzes.
+
+### Install and listen
+
+Open the locally built **Folio.dmg** and drag **Folio** to Applications. No browser, local server or separate Node installation is needed to run the app. This is an ad-hoc signed preview for the build Mac’s architecture, not a notarized release. It targets macOS 14+.
+
+1. **Listen to the cast.** Preview Heart, Michael, Bella and George on the welcome screen. These are synthetic Kokoro voices, not recordings of human hosts. In **Settings → Natural voices**, download the verified pack from Hugging Face (about 312 MB), or choose **Import voice pack** and select an existing `podcast-studio/models/kokoro` folder. Installed voices work offline. System voices need no Kokoro download.
+2. **Try a sample** or drop a text-based PDF, DRM-free EPUB or UTF-8 TXT. Choose chapters, edit the titles and use the pencil to edit, split or merge the text. Limits: 50 MB, 2,000 PDF pages, 500 chapters and 5 million extracted characters. PDFKit reads pages and bookmarks; scanned PDFs need OCR first.
+3. **Choose the lesson and voices.** Quick summary uses selected passages for long chapters; Deep dive covers sections in order. Choose solo or two hosts and a voice for each role. OpenAI writing is optional and never the default. Add a key in Settings (stored in macOS Keychain), select OpenAI and confirm the estimated paid requests to send selected text to OpenAI.
+4. **Create podcast.** Each chapter becomes a separate episode. Keep Folio running while it records. Pause and resume from the sidebar; interrupted jobs wait for manual resumption, including a separate confirmation for paid retries. Finished sections and dialogue are checkpointed; interrupted audio is recorded again.
+5. **Listen and study.** Change speed, skip 15 seconds, jump to a topic, export M4A, or take a quiz with evidence from the saved lesson. Use **New edition** to change voices or turn a solo lesson into a conversation without rewriting the lesson. Check AI explanations against your book.
+
+Recordings, transcripts and queued work live under `~/Library/Application Support/Folio/Episodes/`; temporary chapter text is removed from the queue on completion or discard. Settings, listening positions and latest quiz scores use local preferences. **Settings → Import web library** copies finished recordings and transcripts from a selected web studio library without modifying it. Reimport skips existing copies. Browser scores and unfinished jobs are not migrated.
+
+### Build from source
+
+Use Swift 6 with the macOS 26 SDK and a standalone Node distribution (Node 24 recommended, including its license). The build installs locked dependencies in an isolated build folder and bundles a private Node helper to run the same planning, writing, recording and quiz code as the web studio. It does not include the server, keys, user library or downloaded models. From the repository root:
 
 ```sh
 ./macOS/build.sh dmg
 open macOS/.build/Folio.dmg
 ```
 
-Drag **Folio** into Applications. This is an ad-hoc signed local build for the build Mac's architecture, not a notarized release. It targets macOS 14+. To try it without installing, run `./macOS/build.sh` and open `macOS/.build/Folio.app`.
-
-Choose **Try a sample lesson** or import a text-based PDF or UTF-8 TXT (50 MB, 2,000 PDF pages, 5 million UTF-16 units, 500 chapters maximum). Folio recognizes simple numbered English chapter headings. Review one chapter at a time, edit the text, then choose **Create podcast**. Switching chapters resets unsaved edits. Local highlights work without AI; supported Macs with Apple Intelligence enabled on macOS 26+ can also write a short lesson from the chapter or selected passages.
-
-Keep Folio open until narration finishes. It uses the macOS Samantha voice and saves M4A audio and transcripts in `~/Library/Application Support/Folio/Episodes/`. Use **Show in Finder** to copy an episode. The preview doesn't read or migrate the web library. For EPUB, multiple episodes in one job, two hosts, quizzes, optional voices or OpenAI, use the original studio below.
-
-Run `./macOS/build.sh test` for isolated native checks, or `./macOS/build.sh test --voice` to include recording and decoding a temporary episode.
+Use `./macOS/build.sh` for just the app. Run `./macOS/build.sh test` for isolated native checks, add `--voice` for local recording and library migration, and add `--studio` on a Mac with Apple Intelligence enabled and the web Kokoro pack installed to test two hosts, natural voices, quizzes and re-recording.
 
 ## Quick start
 
-You'll need **macOS** and [Node.js 20.19 or later](https://nodejs.org/). From the repository root:
+For the **web studio**, you'll need **macOS** and [Node.js 20.19 or later](https://nodejs.org/). From the repository root:
 
 ```sh
 cd podcast-studio

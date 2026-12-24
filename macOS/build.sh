@@ -11,8 +11,16 @@ if [[ -z ${SDKROOT:-} ]]; then
     fi
 fi
 flags=(-swift-version 6 -target "$(uname -m)-apple-macos14.0" -parse-as-library)
+if ! cmp -s ../podcast-studio/package-lock.json .build/dependencies/.installed || [[ ! -d .build/dependencies/node_modules/onnxruntime-node ]]; then
+    mkdir -p .build/dependencies
+    cp ../podcast-studio/package{,-lock}.json .build/dependencies/
+    (cd .build/dependencies && npm ci --no-audit --no-fund && cp package-lock.json .installed)
+fi
 if [[ ${1:-} == test ]]; then
-    swiftc "${flags[@]}" Sources/FolioCore/*.swift Sources/Folio/{Studio,Narrator}.swift Tests/FolioCoreTests/*.swift -o .build/FolioTests
+    export FOLIO_TEST_ENGINE=$(mktemp -d "$PWD/.build/test-engine.XXXXXXXX")
+    trap 'rm -rf "$FOLIO_TEST_ENGINE"' EXIT
+    ./engine-build.sh "$FOLIO_TEST_ENGINE"
+    swiftc "${flags[@]}" Sources/FolioCore/*.swift Sources/Folio/{Studio,Engine,Preferences}.swift Tests/FolioCoreTests/*.swift -o .build/FolioTests
     .build/FolioTests "${@:2}"
     exit
 fi
@@ -22,12 +30,14 @@ trap 'rm -rf "$stage"' EXIT
 app="$stage/Folio.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 swiftc "${flags[@]}" -O Sources/*/*.swift -o "$app/MacOS/Folio"
+./engine-build.sh "$PWD/$app"
 cp Info.plist "$app/"
 cp ../podcast-studio/dist/hero.png "$app/Resources/"
 swift Icon.swift "$stage/Folio.iconset"
 iconutil -c icns "$stage/Folio.iconset" -o "$app/Resources/Folio.icns"
 codesign --force --sign - "$stage/Folio.app"
-codesign --verify --strict "$stage/Folio.app"
+codesign --verify --deep --strict "$stage/Folio.app"
+if [[ -e .build/Folio.app ]]; then mv .build/Folio.app "$stage/previous.app"; fi
 ditto "$stage/Folio.app" .build/Folio.app
 if [[ ${1:-} == dmg ]]; then
     mkdir "$stage/installer"

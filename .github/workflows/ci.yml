@@ -57,7 +57,7 @@ jobs:
           chmod +x "Folio/Start Folio.command"
           cp docs/folio.jpg Folio/docs/
           mkdir -p Folio/macOS
-          cp -R macOS/{Sources,Tests,Icon.swift,Info.plist,build.sh} Folio/macOS/
+          cp -R macOS/{Sources,Tests,Icon.swift,Info.plist,build.sh,engine-build.sh,engine.mjs} Folio/macOS/
           cp podcast-studio/*.{js,swift} podcast-studio/{package,package-lock,voice-files}.json Folio/podcast-studio/
           cp podcast-studio/dist/*.{html,js,css,png} Folio/podcast-studio/dist/
           cp podcast-studio/dist/voices/*.wav Folio/podcast-studio/dist/voices/

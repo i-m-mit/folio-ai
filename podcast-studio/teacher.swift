@@ -42,7 +42,7 @@ struct Teacher {
         let root = DynamicGenerationSchema(name: "Lesson", properties: [
             .init(name: "hook", description: "One engaging opening question about the central idea.", schema: DynamicGenerationSchema(type: String.self)),
             .init(name: "explanation", description: "Explain the chapter clearly in conversational paragraphs. Use only claims directly supported by the text. Keep short chapters short.", schema: DynamicGenerationSchema(type: String.self)),
-            .init(name: "illustration", description: "Give one brief illustration of that idea. Draw it from the chapter or clearly label it as an imagined example.", schema: DynamicGenerationSchema(type: String.self)),
+            .init(name: "example", description: "Explain a specific detail from the supplied text in one or two complete spoken sentences. If no example is given, clarify the connection between two source facts. Do not invent an analogy, scene, image or visual description.", schema: DynamicGenerationSchema(type: String.self)),
             .init(name: "question", description: "Ask one simple factual recall question with a specific answer found in the text.", schema: DynamicGenerationSchema(type: String.self)),
             .init(name: "answer", description: "Directly answer the recall question with a factual statement from the supplied chapter. No questions.", schema: DynamicGenerationSchema(type: String.self)),
             .init(name: "takeaway", description: "One concise sentence summarizing the main takeaway.", schema: DynamicGenerationSchema(type: String.self))
@@ -53,7 +53,7 @@ struct Teacher {
         func field(_ name: String) throws -> String {
             try lesson.value(String.self, forProperty: name)
         }
-        let paragraphs = try [field("hook"), field("explanation"), field("illustration"),
+        let paragraphs = try [field("hook"), field("explanation"), field("example"),
             "Let’s check your understanding. " + field("question"),
             field("answer"), "The key takeaway: " + field("takeaway")]
         print(paragraphs.joined(separator: "\n\n"))
