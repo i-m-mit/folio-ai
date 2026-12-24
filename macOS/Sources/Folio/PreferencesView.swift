@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct PreferencesView: View {
     let studio: Studio
+    @Binding var appearance: Appearance
     @AppStorage("preferLocal") private var preferLocal = false
     @AppStorage("preferSolo") private var preferSolo = false
     @AppStorage("preferBrief") private var preferBrief = false
@@ -16,6 +17,13 @@ struct PreferencesView: View {
 
     var body: some View {
         Form {
+            Section("Appearance") {
+                Picker("Theme", selection: $appearance) {
+                    ForEach(Appearance.allCases, id: \.self) { choice in
+                        Text(choice.rawValue.capitalized).tag(choice)
+                    }
+                }.pickerStyle(.segmented)
+            }
             Section("New podcasts") {
                 Label(Lesson.availability, systemImage: "sparkles")
                 Toggle("Use Apple Intelligence when available", isOn: Binding(get: { !preferLocal }, set: { preferLocal = !$0 }))

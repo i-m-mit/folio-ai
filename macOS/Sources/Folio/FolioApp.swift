@@ -1,15 +1,29 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum Appearance: String, CaseIterable {
+    case light, dark, system
+
+    var scheme: ColorScheme? {
+        switch self {
+        case .light: .light
+        case .dark: .dark
+        case .system: nil
+        }
+    }
+}
+
 @main
 struct FolioApp: App {
     @State private var studio = Studio()
+    @AppStorage("appearance") private var appearance = Appearance.light
 
     var body: some Scene {
         Window("Folio", id: "studio") {
             StudioView(studio: studio)
                 .frame(minWidth: 900, minHeight: 640)
                 .tint(.folio)
+                .preferredColorScheme(appearance.scheme)
                 .onAppear { studio.load() }
         }
         .defaultSize(width: 1100, height: 785)
@@ -19,16 +33,25 @@ struct FolioApp: App {
                     .keyboardShortcut("o").disabled(studio.status != nil)
             }
         }
-        Settings { PreferencesView(studio: studio).tint(.folio) }
+        Settings {
+            PreferencesView(studio: studio, appearance: $appearance)
+                .tint(.folio)
+                .preferredColorScheme(appearance.scheme)
+        }
     }
 }
 
 extension Color {
-    static let folio = Color(red: 0.10, green: 0.49, blue: 0.36)
+    static let folio = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.38, green: 0.82, blue: 0.65, alpha: 1)
+            : NSColor(srgbRed: 0.10, green: 0.49, blue: 0.36, alpha: 1)
+    })
 }
 
 struct StudioView: View {
     @Bindable var studio: Studio
+    @Environment(\.colorScheme) private var scheme
     @State private var targeted = false
     @State private var discard: Pending?
     @State private var retry: Pending?
@@ -37,15 +60,21 @@ struct StudioView: View {
         NavigationSplitView {
             List(selection: $studio.selected) {
                 Button { studio.selected = nil } label: {
-                    Label(studio.book == nil ? "Create podcast" : "Review book", systemImage: "plus.circle.fill")
+                    Label {
+                        Text(studio.book == nil ? "Create podcast" : "Review book")
+                    } icon: {
+                        Image(systemName: "plus.circle.fill").foregroundStyle(Color.folio)
+                    }
                         .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).foregroundStyle(studio.selected == nil ? Color.folio : .primary)
                 .padding(.vertical, 8)
                 if !studio.pending.isEmpty { queue }
-                Section("My library") {
-                    if studio.episodes.isEmpty { Text("No episodes yet").foregroundStyle(.secondary) }
+                Section {
+                    if studio.episodes.isEmpty {
+                        Text("No episodes yet").foregroundStyle(scheme == .dark ? Color.white.opacity(0.68) : .secondary)
+                    }
                     ForEach(studio.episodes) { episode in
                         Label {
                             VStack(alignment: .leading, spacing: 4) {
@@ -55,6 +84,8 @@ struct StudioView: View {
                         } icon: { Image(systemName: episode.dialogue == nil ? "waveform" : "person.2") }
                         .padding(.vertical, 5).tag(episode.id)
                     }
+                } header: {
+                    Text("My library").foregroundStyle(scheme == .dark ? Color.white.opacity(0.8) : .primary)
                 }
             }
             .navigationSplitViewColumnWidth(min: 195, ideal: 235)
@@ -137,11 +168,24 @@ struct StudioView: View {
 
 struct Welcome: View {
     let studio: Studio
+    @Environment(\.colorScheme) private var scheme
+
+    // Key out only the neutral white paper, retaining the warm pages and
+    // original green ink. Cache the display mask across appearance changes.
+    private static let artwork: NSImage? = {
+        guard let source = NSImage(named: "hero"),
+              let rgb = source.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let cutout = rgb.copy(maskingColorComponents: [244, 255, 244, 255, 244, 255])
+        else { return nil }
+        return NSImage(cgImage: cutout, size: source.size)
+    }()
+
     var body: some View {
         VStack(spacing: 18) {
-            if let image = NSImage(named: "hero") {
-                Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: 330, maxHeight: 166)
-                    .padding(18).background(.white, in: RoundedRectangle(cornerRadius: 26))
+            if let image = Self.artwork {
+                Image(nsImage: image).resizable().scaledToFit()
+                    .frame(maxWidth: 330, maxHeight: 166).padding(18)
+                    .accessibilityHidden(true)
             }
             Label(studio.device ? "Apple Intelligence · On this Mac" : "On this Mac · Local highlights",
                   systemImage: studio.device ? "sparkles" : "lock").foregroundStyle(Color.folio).font(.headline)
@@ -156,7 +200,10 @@ struct Welcome: View {
             }.controlSize(.large)
             Divider().frame(maxWidth: 465).padding(.vertical, 4)
             VoiceSamples(studio: studio)
-        }.padding(28)
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(scheme == .light ? Color.white : Color(nsColor: .windowBackgroundColor))
     }
 }
 

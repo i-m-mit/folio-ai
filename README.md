@@ -18,11 +18,15 @@ Drop in a PDF, EPUB, or text file. Folio turns each chapter you pick into a down
 
 Open the locally built **Folio.dmg** and drag **Folio** to Applications. No browser, local server or separate Node installation is needed to run the app. This is an ad-hoc signed preview for the build Mac’s architecture, not a notarized release. It targets macOS 14+.
 
+Folio starts in **Light**. Open **Folio → Settings → Appearance** (⌘,) to choose **Dark** or **System** to follow macOS. Folio remembers the choice across launches.
+
 1. **Listen to the cast.** Preview Heart, Michael, Bella and George on the welcome screen. These are synthetic Kokoro voices, not recordings of human hosts. In **Settings → Natural voices**, download the verified pack from Hugging Face (about 312 MB), or choose **Import voice pack** and select an existing `podcast-studio/models/kokoro` folder. Installed voices work offline. System voices need no Kokoro download.
 2. **Try a sample** or drop a text-based PDF, DRM-free EPUB or UTF-8 TXT. Choose chapters, edit the titles and use the pencil to edit, split or merge the text. Limits: 50 MB, 2,000 PDF pages, 500 chapters and 5 million extracted characters. PDFKit reads pages and bookmarks; scanned PDFs need OCR first.
 3. **Choose the lesson and voices.** Quick summary uses selected passages for long chapters; Deep dive covers sections in order. Choose solo or two hosts and a voice for each role. OpenAI writing is optional and never the default. Add a key in Settings (stored in macOS Keychain), select OpenAI and confirm the estimated paid requests to send selected text to OpenAI.
 4. **Create podcast.** Each chapter becomes a separate episode. Keep Folio running while it records. Pause and resume from the sidebar; interrupted jobs wait for manual resumption, including a separate confirmation for paid retries. Finished sections and dialogue are checkpointed; interrupted audio is recorded again.
 5. **Listen and study.** Change speed, skip 15 seconds, jump to a topic, export M4A, or take a quiz with evidence from the saved lesson. Use **New edition** to change voices or turn a solo lesson into a conversation without rewriting the lesson. Check AI explanations against your book.
+
+**Listening in the background:** Leave the episode selected and switch apps, hide Folio (⌘H), or minimize its window. Leaving the episode, closing the main window, or quitting Folio stops playback. Reopen the episode and press Play to resume.
 
 Recordings, transcripts and queued work live under `~/Library/Application Support/Folio/Episodes/`; temporary chapter text is removed from the queue on completion or discard. Settings, listening positions and latest quiz scores use local preferences. **Settings → Import web library** copies finished recordings and transcripts from a selected web studio library without modifying it. Reimport skips existing copies. Browser scores and unfinished jobs are not migrated.
 
