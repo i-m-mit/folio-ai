@@ -72,6 +72,7 @@ struct Pending: Codable, Identifiable, Sendable {
     let options: Options
     var series: UUID?
     var number: Int?
+    var bookTitle: String?
     var paid: Bool { options.mode == "ai" && chapter.script == nil }
 }
 

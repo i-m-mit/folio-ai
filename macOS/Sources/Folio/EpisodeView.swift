@@ -12,8 +12,7 @@ struct EpisodeView: View {
     @AppStorage private var score: String
     private var audio: URL { studio.library.audio(for: episode) }
     private var next: Episode? {
-        guard let series = episode.series, let number = episode.number else { return nil }
-        return studio.episodes.first { $0.series == series && $0.number == number + 1 }
+        studio.libraryBooks.first { $0.id == episode.bookID }?.nextChapter(after: episode)
     }
 
     init(studio: Studio, episode: Episode) {

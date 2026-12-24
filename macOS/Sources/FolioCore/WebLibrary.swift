@@ -55,7 +55,7 @@ extension Library {
                       let audio = try? AVAudioPlayer(contentsOf: url), audio.duration > 0 else { continue }
                 let job = Pending(id: UUID(), created: Date(timeIntervalSince1970: book.created / 1000),
                                   title: book.title + " · " + chapter.title, chapter: Chapter(title: chapter.title, text: ""),
-                                  options: options, series: book.id, number: index + 1)
+                                  options: options, series: book.id, number: index + 1, bookTitle: book.title)
                 var episode = Episode(job: job, output: Output(script: script, dialogue: chapter.dialogue,
                                                                notes: chapter.notes, fallbacks: chapter.fallbacks))
                 episode.importedFrom = key
