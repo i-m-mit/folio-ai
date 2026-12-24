@@ -17,3 +17,7 @@ node_modules/
 # Browser test screenshots
 /podcast-studio/home.png
 /podcast-studio/mobile.png
+
+# Native macOS build products
+/macOS/.build/
+/macOS/.swiftpm/

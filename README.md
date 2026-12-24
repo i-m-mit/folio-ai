@@ -6,9 +6,26 @@ Drop in a PDF, EPUB, or text file. Folio turns each chapter you pick into a down
 
 **No account or API key required.** You can go from book to audio entirely on your Mac.
 
-[Quick start](#quick-start) · [Voice samples](#natural-voices) · [How it works](#how-it-works) · [Privacy](#privacy)
+[Native Mac preview](#native-mac-preview) · [Quick start](#quick-start) · [Voice samples](#natural-voices) · [How it works](#how-it-works) · [Privacy](#privacy)
 
 ![Folio’s Create screen with a book drop zone and sample lessons from Marcus Aurelius, Sun Tzu, and Charles Darwin](./docs/folio.jpg)
+
+## Native Mac preview
+
+The [SwiftUI app](./macOS/) runs without Node, a browser, or a local server. Build it on a Mac with Swift 6 and the macOS 26 SDK (Xcode 26 or compatible Command Line Tools). From the repository root:
+
+```sh
+./macOS/build.sh dmg
+open macOS/.build/Folio.dmg
+```
+
+Drag **Folio** into Applications. This is an ad-hoc signed local build for the build Mac's architecture, not a notarized release. It targets macOS 14+. To try it without installing, run `./macOS/build.sh` and open `macOS/.build/Folio.app`.
+
+Choose **Try a sample lesson** or import a text-based PDF or UTF-8 TXT (50 MB, 2,000 PDF pages, 5 million UTF-16 units, 500 chapters maximum). Folio recognizes simple numbered English chapter headings. Review one chapter at a time, edit the text, then choose **Create podcast**. Switching chapters resets unsaved edits. Local highlights work without AI; supported Macs with Apple Intelligence enabled on macOS 26+ can also write a short lesson from the chapter or selected passages.
+
+Keep Folio open until narration finishes. It uses the macOS Samantha voice and saves M4A audio and transcripts in `~/Library/Application Support/Folio/Episodes/`. Use **Show in Finder** to copy an episode. The preview doesn't read or migrate the web library. For EPUB, multiple episodes in one job, two hosts, quizzes, optional voices or OpenAI, use the original studio below.
+
+Run `./macOS/build.sh test` for isolated native checks, or `./macOS/build.sh test --voice` to include recording and decoding a temporary episode.
 
 ## Quick start
 
@@ -114,7 +131,7 @@ Neither browser test selects the paid API.
 The [workflow](./.github/workflows/ci.yml) runs on pull requests, pushes to `main` or `master`, and manual runs. To enforce CI before merging, require both checks in the default branch ruleset:
 
 - **Unit tests (Node 20.19)** checks the minimum supported Node version on Linux.
-- **macOS package and browser tests** unpacks the release ZIP, installs dependencies with Node 24, runs the unit tests, compiles both Swift helpers, and runs both Chrome tests. No API key or downloaded voice model is needed.
+- **macOS package and browser tests** checks and builds the native preview, unpacks the release ZIP, installs dependencies with Node 24, runs the unit tests, compiles both Swift helpers, and runs both Chrome tests. No API key or downloaded voice model is needed.
 
 To publish a release, push a new version tag such as `v1.0.0` on the commit to ship. Both checks run again on the tag. Only after they pass does GitHub Actions publish the tested **Folio-macOS.zip** and its SHA-256 checksum to GitHub Releases using the built-in GitHub token.
 
