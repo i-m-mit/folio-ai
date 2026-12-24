@@ -7,7 +7,10 @@ final class Studio {
     let library: Library
     let engine: Engine
     let playback: Playback
-    var episodes: [Episode] = []
+    var episodes: [Episode] = [] {
+        didSet { libraryBooks = LibraryBook.group(episodes) }
+    }
+    private(set) var libraryBooks: [LibraryBook] = []
     var pending: [Pending] = []
     var selected: UUID?
     var book: Book?
@@ -98,7 +101,7 @@ final class Studio {
         let series = UUID(), date = Date()
         let jobs = chapters.enumerated().map { index, chapter in
             Pending(id: UUID(), created: date, title: title == chapter.title ? title : title + " · " + chapter.title,
-                    chapter: chapter, options: options, series: series, number: index + 1)
+                    chapter: chapter, options: options, series: series, number: index + 1, bookTitle: title)
         }
         enqueue(jobs)
     }
@@ -108,7 +111,8 @@ final class Studio {
                               dialogue: adapt ? nil : episode.dialogue)
         let label = adapt ? "Two hosts" : cast.cast
         enqueue([Pending(id: UUID(), created: Date(), title: episode.title + " · " + label,
-                         chapter: chapter, options: cast)])
+                         chapter: chapter, options: cast, series: episode.bookID, number: episode.number ?? 1,
+                         bookTitle: episode.displayBookTitle)])
     }
 
     private func enqueue(_ jobs: [Pending]) {

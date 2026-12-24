@@ -15,6 +15,15 @@ struct Episode: Codable, Identifiable, Sendable {
     var importedFrom: String?
     var series: UUID?
     var number: Int?
+    var bookTitle: String?
+
+    var bookID: UUID { series ?? id }
+    var displayBookTitle: String {
+        // Before book titles were stored separately, the full title was "Book · Chapter".
+        if let bookTitle { return bookTitle }
+        guard series != nil, let separator = title.range(of: " · ") else { return title }
+        return String(title[..<separator.lowerBound])
+    }
 
     init(job: Pending, output: Output) {
         id = job.id
@@ -28,6 +37,39 @@ struct Episode: Codable, Identifiable, Sendable {
         fallbacks = output.fallbacks
         series = job.series
         number = job.number
+        bookTitle = job.bookTitle
+    }
+}
+
+struct LibraryBook: Identifiable {
+    let id: UUID
+    let title: String
+    let episodes: [Episode]
+
+    // The library is newest first. Keep that order for books, but put each
+    // chapter's original recording before its later editions within the book.
+    static func group(_ recordings: [Episode]) -> [LibraryBook] {
+        let groups = Dictionary(grouping: recordings, by: \.bookID)
+        var seen = Set<UUID>()
+        return recordings.compactMap { episode in
+            let id = episode.bookID
+            guard seen.insert(id).inserted, let members = groups[id] else { return nil }
+            let ordered = members.sorted {
+                ($0.number ?? 1, $0.created, $0.id) < ($1.number ?? 1, $1.created, $1.id)
+            }
+            let title = members.first { $0.bookTitle != nil }?.bookTitle ?? episode.displayBookTitle
+            return LibraryBook(id: id, title: title, episodes: ordered)
+        }
+    }
+
+    func chapterTitle(_ episode: Episode) -> String {
+        let prefix = title + " · "
+        return episode.title.hasPrefix(prefix) ? String(episode.title.dropFirst(prefix.count)) : episode.title
+    }
+
+    func nextChapter(after episode: Episode) -> Episode? {
+        guard let number = episode.number else { return nil }
+        return episodes.first { ($0.number ?? 0) > number }
     }
 }
 

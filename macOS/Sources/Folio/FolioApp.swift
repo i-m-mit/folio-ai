@@ -56,6 +56,7 @@ extension Color {
 struct StudioView: View {
     @Bindable var studio: Studio
     @Environment(\.colorScheme) private var scheme
+    @State private var expandedBooks = Set<UUID>()
     @State private var targeted = false
     @State private var discard: Pending?
     @State private var retry: Pending?
@@ -88,32 +89,27 @@ struct StudioView: View {
                     if studio.episodes.isEmpty {
                         Text("No episodes yet").foregroundStyle(scheme == .dark ? Color.white.opacity(0.68) : .secondary)
                     }
-                    ForEach(studio.episodes) { episode in
-                        let active = studio.playback.current?.episode.id == episode.id
-                        Label {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(episode.title).fontWeight(.medium).lineLimit(2)
-                                    .foregroundStyle(scheme == .dark ? Color.white : .primary)
-                                Text(episode.options?.cast ?? "Samantha").font(.caption)
-                                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.72) : .secondary)
-                            }
-                        } icon: {
-                            if active {
-                                Image(systemName: studio.playback.playing ? "speaker.wave.2.fill" : "pause.fill")
-                                    .foregroundStyle(Color.folio)
-                                    .accessibilityLabel(studio.playback.playing ? "Now playing" : "Paused")
-                            } else {
-                                Image(systemName: episode.dialogue == nil ? "waveform" : "person.2")
-                                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.65) : Color.black.opacity(0.5))
+                    ForEach(studio.libraryBooks) { book in
+                        if book.episodes.count == 1, let episode = book.episodes.first {
+                            episodeRow(episode, title: episode.title)
+                        } else {
+                            bookHeader(book)
+                            if expandedBooks.contains(book.id) {
+                                ForEach(book.episodes) { episode in
+                                    episodeRow(episode, title: book.chapterTitle(episode))
+                                        .padding(.leading, 32)
+                                }
                             }
                         }
-                        .padding(.vertical, 5).tag(episode.id)
                     }
                 } header: {
                     Text("My library").foregroundStyle(scheme == .dark ? Color.white.opacity(0.8) : .primary)
                 }
             }
-            .navigationSplitViewColumnWidth(min: 195, ideal: 235)
+            .navigationSplitViewColumnWidth(min: 210, ideal: 260)
+            .onChange(of: studio.selected, initial: true) { _, _ in
+                if let episode = studio.current { expandedBooks.insert(episode.bookID) }
+            }
             .safeAreaInset(edge: .bottom) {
                 if let status = studio.status {
                     VStack(spacing: 10) {
@@ -164,6 +160,61 @@ struct StudioView: View {
         .confirmationDialog("Retry OpenAI lesson? Remaining passages may be sent to OpenAI and incur charges.", isPresented: present($retry), titleVisibility: .visible, presenting: retry) { item in
             Button("Retry paid episode") { studio.run([item]) }
         }
+    }
+
+    private func bookHeader(_ book: LibraryBook) -> some View {
+        let expanded = expandedBooks.contains(book.id)
+        let active = studio.playback.current?.episode.bookID == book.id
+        return Button {
+            if expanded { expandedBooks.remove(book.id) }
+            else { expandedBooks.insert(book.id) }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                    .font(.caption.bold()).frame(width: 10)
+                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.75) : Color.black.opacity(0.55))
+                if active && !expanded {
+                    playbackIcon.frame(width: 18)
+                } else {
+                    Image(systemName: expanded ? "book.fill" : "book.closed.fill")
+                        .foregroundStyle(Color.folio).frame(width: 18)
+                }
+                Text(book.title).fontWeight(.semibold).lineLimit(2)
+                Spacer(minLength: 0)
+                Text("\(book.episodes.count)").font(.caption.monospacedDigit().weight(.medium))
+                    .padding(.horizontal, 6).padding(.vertical, 2).background(Color.folio.opacity(0.12), in: Capsule())
+            }
+            .padding(.vertical, 6).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).foregroundStyle(scheme == .dark ? Color.white : .primary)
+        .accessibilityLabel("\(book.title), \(book.episodes.count) episodes")
+        .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+        .help(book.title)
+    }
+
+    private var playbackIcon: some View {
+        Image(systemName: studio.playback.playing ? "speaker.wave.2.fill" : "pause.fill")
+            .foregroundStyle(Color.folio)
+            .accessibilityLabel(studio.playback.playing ? "Now playing" : "Paused")
+    }
+
+    private func episodeRow(_ episode: Episode, title: String) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).fontWeight(.medium).lineLimit(2)
+                    .foregroundStyle(scheme == .dark ? Color.white : .primary)
+                Text(episode.options?.cast ?? "Samantha").font(.caption)
+                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.72) : .secondary)
+            }
+        } icon: {
+            if studio.playback.current?.episode.id == episode.id {
+                playbackIcon
+            } else {
+                Image(systemName: episode.dialogue == nil ? "waveform" : "person.2")
+                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.65) : Color.black.opacity(0.5))
+            }
+        }
+        .padding(.vertical, 5).help(episode.title).tag(episode.id)
     }
 
     private func present(_ item: Binding<Pending?>) -> Binding<Bool> {

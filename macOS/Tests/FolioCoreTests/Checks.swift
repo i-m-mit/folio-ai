@@ -12,6 +12,7 @@ struct Checks {
                             models: temp.appending(path: "Models"))
         let library = Library(root: temp.appending(path: "Episodes"))
         let studio = Studio(library: library, engine: engine)
+        try checkBookGroups()
         let source = temp.appending(path: "Sample.txt")
         let passage = "Liquid water absorbs heat from sunlight and evaporates. Water vapor rises and cools, forming droplets in clouds. When droplets join together and become heavy enough, they fall as rain. The rainfall replenishes lakes and rivers."
         try "Chapter I\r\nThe first idea.\r\nChapter 2: Practice\n\(passage)".write(to: source, atomically: true, encoding: .utf8)
@@ -74,6 +75,7 @@ struct Checks {
             try await wait(studio)
             let saved = try library.load()
             precondition(saved.count == 2 && saved[1].script.contains("droplets") && studio.pending.isEmpty)
+            precondition(studio.libraryBooks.count == 1 && saved.allSatisfy { $0.bookTitle == "Sample" })
             let player = try AVAudioPlayer(contentsOf: library.audio(for: saved[1]))
             precondition(player.duration > 1)
             try await checkPlayback(library: library, engine: engine, episodes: saved)
@@ -90,6 +92,15 @@ struct Checks {
             let copied = try await library.importWebLibrary(web)
             let duplicate = try await library.importWebLibrary(web)
             precondition(copied == 1 && duplicate == 0 && files.fileExists(atPath: original.appending(path: "0.m4a").path))
+            studio.load()
+            precondition(studio.libraryBooks.count == 2 && studio.libraryBooks.last?.id == id)
+            precondition(studio.libraryBooks.last?.episodes.first?.bookTitle == "Sample")
+            studio.edition(saved[0], cast: Options(), adapt: false)
+            try await wait(studio)
+            studio.load()
+            let group = studio.libraryBooks[0]
+            precondition(group.episodes.map(\.number) == [1, 1, 2] && group.episodes[0].id == saved[0].id)
+            precondition(group.episodes[1].id == studio.selected && group.nextChapter(after: group.episodes[1])?.id == saved[1].id)
             print("Verified local batch → M4A → reload (\(Int(player.duration)) seconds)")
             // A paid lesson with its script already checkpointed must not need a
             // credential or send any text to the cloud when retrying narration.
@@ -126,6 +137,28 @@ struct Checks {
             precondition(studio.current?.dialogue?.first?.lines == topic.lines && studio.current?.id != episode.id)
             print("Verified independent system voice edition")
         }
+    }
+
+    static func checkBookGroups() throws {
+        let series = UUID()
+        func recording(_ title: String, _ id: UUID?, _ number: Int?, bookTitle: String? = nil) -> Episode {
+            let job = Pending(id: UUID(), created: Date(), title: title, chapter: Chapter(title: title, text: "Sample"),
+                              options: Options(), series: id, number: number, bookTitle: bookTitle)
+            return Episode(job: job, output: Output(script: "Sample", dialogue: nil, notes: nil, fallbacks: nil))
+        }
+        let first = recording("Clouds · Water", series, 1)
+        let third = recording("Clouds · Rain", series, 3)
+        let other = recording("Clouds · Water", UUID(), 1)
+        let standalone = recording("Clouds · Water", nil, nil)
+        let legacy = try JSONDecoder().decode(Episode.self, from: JSONEncoder().encode(first))
+        let groups = LibraryBook.group([third, other, standalone, legacy])
+        precondition(groups.map(\.id) == [series, other.bookID, standalone.id])
+        precondition(groups[0].title == "Clouds" && groups[0].episodes.map(\.id) == [first.id, third.id])
+        precondition(groups[0].chapterTitle(first) == "Water" && groups[0].nextChapter(after: first)?.id == third.id)
+        precondition(groups[0].nextChapter(after: third) == nil)
+        let named = recording("Earth · Vol. 1 · Rain · Part I", UUID(), 1, bookTitle: "Earth · Vol. 1")
+        precondition(LibraryBook.group([named])[0].chapterTitle(named) == "Rain · Part I")
+        print("Verified book identity, legacy titles, chapter order and skipped chapters")
     }
 
     @MainActor
