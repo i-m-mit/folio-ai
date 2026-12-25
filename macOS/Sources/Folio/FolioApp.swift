@@ -62,10 +62,11 @@ struct StudioView: View {
     @State private var retry: Pending?
 
     var body: some View {
-        VStack(spacing: 0) {
-            navigation
+        navigation.safeAreaInset(edge: .bottom, spacing: 0) {
             if let track = studio.playback.current, track.episode.id != studio.selected {
                 MiniPlayer(studio: studio, track: track)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
             }
         }
     }

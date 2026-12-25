@@ -28,7 +28,7 @@ Folio starts in **Light**. Open **Folio → Settings → Appearance** (⌘,) to 
 
 **Browse by book.** In **My library**, click a book to show or hide its episodes. The badge counts finished recordings, including new editions listed beside their original chapters. Single recordings open directly. Books recorded separately stay separate even when their titles match. **Next chapter** skips alternate editions and jumps to the next available chapter.
 
-**Listen while browsing.** Start an episode, then open another chapter, import a book or review it. A mini-player appears at the bottom of the window. Click its title to reopen the book and return to the transcript, or use the controls to pause, skip 15 seconds, seek or change speed. Opening a different episode won't switch the audio until you play it. Click × to stop and save your place. Starting a voice preview or a quiz pauses playback.
+**Listen while browsing.** Start an episode, then open another chapter, import a book or review it. A mini-player floats at the bottom of the window, using Liquid Glass on macOS 26 or later. Click its title to reopen the book and return to the transcript, or use the controls to pause, skip 15 seconds, seek or change speed. Opening a different episode won't switch the audio until you play it. Click × to stop and save your place. Starting a voice preview or a quiz pauses playback.
 
 You can also switch apps, hide Folio (⌘H) or minimize its window. Folio shares the current episode title, cast and playback status with macOS Now Playing for media keys and Control Center. Closing the main window or quitting stops playback. Reopen the episode and press Play to resume.
 
