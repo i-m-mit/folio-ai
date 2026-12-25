@@ -46,10 +46,12 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: podcast-studio/package-lock.json
-      - name: Test and build the native preview
+      - name: Test the native preview
+        run: ./macOS/build.sh test
+      - name: Build and verify the Mac installer
         run: |
-          ./macOS/build.sh test
-          ./macOS/build.sh
+          ./macOS/build.sh dmg
+          cp macOS/.build/Folio.dmg Folio.dmg
       - name: Package source and unpack for testing
         run: |
           mkdir -p Folio/docs Folio/podcast-studio/dist/voices Folio/podcast-studio/tests
@@ -90,7 +92,9 @@ jobs:
         if: github.event_name == 'push' && github.ref_type == 'tag'
         with:
           name: macos-package
-          path: Folio-macOS.zip
+          path: |
+            Folio-macOS.zip
+            Folio.dmg
           if-no-files-found: error
 
   release:
@@ -105,10 +109,12 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: macos-package
-      - name: Publish tested ZIP and checksum
+      - name: Publish installer, source ZIP and checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum Folio-macOS.zip > Folio-macOS.zip.sha256
+          sha256sum Folio.dmg > Folio.dmg.sha256
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --generate-notes Folio-macOS.zip Folio-macOS.zip.sha256
+            --verify-tag --generate-notes \
+            Folio-macOS.zip Folio-macOS.zip.sha256 Folio.dmg Folio.dmg.sha256

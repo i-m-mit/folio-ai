@@ -16,7 +16,7 @@ Drop in a PDF, EPUB, or text file. Folio turns each chapter you pick into a down
 
 ### Install and listen
 
-Open the locally built **Folio.dmg** and drag **Folio** to Applications. No browser, local server or separate Node installation is needed to run the app. This is an ad-hoc signed preview for the build Mac’s architecture, not a notarized release. It targets macOS 14+.
+Download **Folio.dmg** from [GitHub Releases](https://github.com/i-m-mit/folio-ai/releases) or [build it locally](#build-from-source). Open the disk image and drag **Folio** to Applications. No browser, local server or separate Node installation is needed to run the app. This is an ad-hoc signed preview for the build Mac’s architecture, not a notarized release. It targets macOS 14+.
 
 Folio starts in **Light**. Open **Folio → Settings → Appearance** (⌘,) to choose **Dark** or **System** to follow macOS. Folio remembers the choice across launches.
 
@@ -149,8 +149,8 @@ Neither browser test selects the paid API.
 The [workflow](./.github/workflows/ci.yml) runs on pull requests, pushes to `main` or `master`, and manual runs. To enforce CI before merging, require both checks in the default branch ruleset:
 
 - **Unit tests (Node 20.19)** checks the minimum supported Node version on Linux.
-- **macOS package and browser tests** checks and builds the native preview, unpacks the release ZIP, installs dependencies with Node 24, runs the unit tests, compiles both Swift helpers, and runs both Chrome tests. No API key or downloaded voice model is needed.
+- **macOS package and browser tests** tests the native preview, builds and verifies the DMG, unpacks the release ZIP, installs dependencies with Node 24, runs the unit tests, compiles both Swift helpers, and runs both Chrome tests. No API key or downloaded voice model is needed.
 
-To publish a release, push a new version tag such as `v1.0.0` on the commit to ship. Both checks run again on the tag. Only after they pass does GitHub Actions publish the tested **Folio-macOS.zip** and its SHA-256 checksum to GitHub Releases using the built-in GitHub token.
+To publish a release, push a new version tag such as `v1.0.0` on the commit to ship. Let GitHub Actions create the release rather than creating it manually. After both checks pass, the workflow publishes **Folio.dmg**, **Folio-macOS.zip** and a separate **.sha256** checksum for each file. Manual workflow runs test packaging without publishing.
 
 The ZIP contains source and bundled assets, not a standalone Mac app. Unzip it and follow [Quick start](#quick-start). Dependencies, generated audio, personal libraries, downloaded models, and compiled helpers are excluded.
