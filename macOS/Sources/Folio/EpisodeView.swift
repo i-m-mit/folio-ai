@@ -126,34 +126,41 @@ struct MiniPlayer: View {
     let track: Track
 
     var body: some View {
-        VStack(spacing: 0) {
-            Divider()
-            HStack(spacing: 18) {
-                Button { studio.selected = track.episode.id } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "waveform").font(.title2).foregroundStyle(Color.folio)
-                            .frame(width: 38, height: 38)
-                            .background(Color.folio.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(track.episode.title).font(.headline)
-                            Text(track.episode.options?.cast ?? "Samantha").font(.callout).foregroundStyle(.secondary)
-                        }.lineLimit(1)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.up").font(.caption.bold()).foregroundStyle(.secondary)
-                    }.contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).frame(minWidth: 175, idealWidth: 255, maxWidth: 300)
-                .help("Open episode: " + track.episode.title)
-                .accessibilityLabel("Open episode: " + track.episode.title)
-                Divider().frame(height: 32)
-                PlaybackControls(playback: studio.playback, track: track, compact: true)
-                Button { studio.playback.dismiss() } label: {
-                    Image(systemName: "xmark").frame(width: 22, height: 22)
-                }.buttonStyle(.plain).foregroundStyle(.secondary)
-                    .help("Stop and close mini-player").accessibilityLabel("Stop and close mini-player")
+        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        if #available(macOS 26.0, *) {
+            controls.glassEffect(.regular, in: shape)
+        } else {
+            controls.background(.regularMaterial, in: shape)
+                .overlay(shape.strokeBorder(.separator, lineWidth: 0.5))
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 18) {
+            Button { studio.selected = track.episode.id } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "waveform").font(.title2).foregroundStyle(Color.folio)
+                        .frame(width: 38, height: 38)
+                        .background(Color.folio.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(track.episode.title).font(.headline)
+                        Text(track.episode.options?.cast ?? "Samantha").font(.callout).foregroundStyle(.secondary)
+                    }.lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up").font(.caption.bold()).foregroundStyle(.secondary)
+                }.contentShape(Rectangle())
             }
-            .padding(.horizontal, 20).padding(.vertical, 12)
-        }.background(.regularMaterial)
+            .buttonStyle(.plain).frame(minWidth: 175, idealWidth: 255, maxWidth: 300)
+            .help("Open episode: " + track.episode.title)
+            .accessibilityLabel("Open episode: " + track.episode.title)
+            Divider().frame(height: 32)
+            PlaybackControls(playback: studio.playback, track: track, compact: true)
+            Button { studio.playback.dismiss() } label: {
+                Image(systemName: "xmark").frame(width: 22, height: 22)
+            }.buttonStyle(.plain).foregroundStyle(.secondary)
+                .help("Stop and close mini-player").accessibilityLabel("Stop and close mini-player")
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
     }
 }
 
